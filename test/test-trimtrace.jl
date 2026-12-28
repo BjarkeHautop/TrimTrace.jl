@@ -237,6 +237,26 @@ end
     @test kinds("1 error, 1 warning") == [:error, :error]
 end
 
+@testitem "is_value_dependent" tags = [:unit] begin
+    is_value(message) = TrimTrace._is_value_dependent(message)
+    @test is_value("f(getfield(kw, :T::Symbol)::DataType)::Any")
+    @test is_value("f(getfield(kw, :T::Symbol)::UnionAll, 1::Int64)::Any")
+    @test is_value("f(T::Union)::Any")
+    @test is_value("kwcall(f::typeof(M.f), test::Type, 0.01::Float64)::Any")
+    @test is_value("g(Val{_A}()::Val{_A} where _A)::Any")
+    @test is_value("(::Type{Val{_A}} where _A)()::Val")
+    @test is_value("(::Type{_A} where _A)(x::Any)::Any")
+    @test is_value("(::Type{M.Wrapped{_A}} where _A)()::M.Wrapped")
+
+    # The types are known here, so no value is used as a type.
+    @test !is_value("f(x::Union{Nothing, Int64})::Any")
+    @test !is_value("f(M.T::Type{M.T}, x::Any)::Any")
+    @test !is_value("f(M.T::Type{M.T{Int64}}, x::Any)::Vector{S} where S")
+    @test !is_value("f(x::TypeName, y::M.Type2)::Any")
+    # A type instability inside the package.
+    @test !is_value("(::Type{NamedTuple{(:k,), S}} where S<:Tuple{M.W{Int64}})(x::Any)")
+end
+
 @testitem "allowlist file with patterns" tags = [:unit] begin
     path = tempname()
     write(

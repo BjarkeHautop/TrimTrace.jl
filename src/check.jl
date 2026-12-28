@@ -434,10 +434,15 @@ end
 _statement_callee(message) =
     strip(replace(first(split(message, '\n')), REPORT_HEADER => ""))
 
+# A type held in a variable is printed as `::DataType`, `::UnionAll`, `::Union` or `::Type`
+# without parameters, unlike the known types `::Union{A, B}` and `::Type{T}`. A value or
+# type used as the only parameter of a type gives `::Type{M.T{_A}} where _A`. Other nested
+# types, such as `::Type{NamedTuple{(:k,), S}} where S<:Tuple{Any}`, are not matched, since
+# they usually come from a type instability inside the package.
 _is_value_dependent(message) =
-    occursin("::DataType", message) ||
+    occursin(r"::(DataType|UnionAll|Union|Type)(?![\w{])", message) ||
     occursin("Val{_A}", message) ||
-    occursin(r"::Type\{[^}]*\} where", message)
+    occursin(r"::Type\{([^{}]*|[^{}]*\{_A\})\} where", message)
 
 function Base.show(io::IO, ::MIME"text/plain", result::TrimCheckResult)
     nerr = count(e -> e.kind === :error, result.errors)
